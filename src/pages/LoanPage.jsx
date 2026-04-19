@@ -44,9 +44,10 @@ const LOAN_TYPES = [
   { value: 'other', label: 'Khác' },
 ]
 
-function calcSchedule(principal, annualRate, startDate, yearlyPrincipals) {
+function calcSchedule(principal, annualRate, startDate, yearlyPrincipals, interestCycle = 3) {
   if (principal <= 0 || !startDate) return []
   const monthlyRate = annualRate / 12 / 100
+  const cycle = Number(interestCycle) || 3
   let remain = principal
   const result = []
   let month = 0
@@ -55,15 +56,15 @@ function calcSchedule(principal, annualRate, startDate, yearlyPrincipals) {
     month++
     const label = getMonthLabel(startDate, month - 1)
     const monthKey = getMonthKey(startDate, month - 1)
-    const isQuarterEnd = month % 3 === 0
+    const isCycleEnd = month % cycle === 0
     const isYearEnd = month % 12 === 0
     const yearIndex = Math.ceil(month / 12)
 
     let interestPayment = 0
     let principalPayment = 0
 
-    if (isQuarterEnd) {
-      interestPayment = remain * monthlyRate * 3
+    if (isCycleEnd) {
+      interestPayment = remain * monthlyRate * cycle
     }
     if (isYearEnd) {
       const gocNam = Number(yearlyPrincipals[yearIndex]) || 0
@@ -76,7 +77,7 @@ function calcSchedule(principal, annualRate, startDate, yearlyPrincipals) {
       interestPayment, principalPayment,
       totalPayment: interestPayment + principalPayment,
       remain: Math.max(remain, 0),
-      isQuarterEnd, isYearEnd,
+      isCycleEnd, isYearEnd,
     })
 
     if (month > 600) break
@@ -86,15 +87,15 @@ function calcSchedule(principal, annualRate, startDate, yearlyPrincipals) {
         month++; extra++
         const lbl = getMonthLabel(startDate, month - 1)
         const mk = getMonthKey(startDate, month - 1)
-        const qEnd = month % 3 === 0
+        const cEnd = month % cycle === 0
         const yEnd = month % 12 === 0
         const yIdx = Math.ceil(month / 12)
         let ip = 0
-        if (qEnd) ip = remain * monthlyRate * 3
+        if (cEnd) ip = remain * monthlyRate * cycle
         result.push({
           month, label: lbl, monthKey: mk, yearIndex: yIdx,
           interestPayment: ip, principalPayment: 0, totalPayment: ip,
-          remain, isQuarterEnd: qEnd, isYearEnd: yEnd,
+          remain, isCycleEnd: cEnd, isYearEnd: yEnd,
         })
       }
       break
@@ -103,15 +104,16 @@ function calcSchedule(principal, annualRate, startDate, yearlyPrincipals) {
   return result
 }
 
-function generateBankPayments(schedule, startDate) {
+function generateBankPayments(schedule, startDate, interestCycle = 3) {
+  const cycle = Number(interestCycle) || 3
   const monthlyBankPayment = {}
   for (const r of schedule) {
     if (!monthlyBankPayment[r.monthKey]) {
       monthlyBankPayment[r.monthKey] = { interest: 0, principal: 0, label: r.label }
     }
-    if (r.isQuarterEnd) {
-      const perMonth = r.interestPayment / 3
-      for (let i = 0; i < 3; i++) {
+    if (r.isCycleEnd) {
+      const perMonth = r.interestPayment / cycle
+      for (let i = 0; i < cycle; i++) {
         const mk = getMonthKey(startDate, r.month - 1 - i)
         if (!monthlyBankPayment[mk]) {
           monthlyBankPayment[mk] = { interest: 0, principal: 0, label: getMonthLabel(startDate, r.month - 1 - i) }
@@ -140,6 +142,7 @@ function LoanDetail({ loan, onSave, onDelete }) {
     type: loan.type || 'bank',
     loanAmount: loan.loanAmount || '',
     annualRate: loan.annualRate || '',
+    interestCycle: loan.interestCycle || '3',
     startDate: loan.startDate || '2026-04-01',
     yearlyPrincipals: loan.yearlyPrincipals || {},
     note: loan.note || '',
@@ -167,7 +170,7 @@ function LoanDetail({ loan, onSave, onDelete }) {
   const rate = Number(form.annualRate) || 0
 
   const schedule = useMemo(
-    () => calcSchedule(P, rate, form.startDate, form.yearlyPrincipals),
+    () => calcSchedule(P, rate, form.startDate, form.yearlyPrincipals, form.interestCycle),
     [P, rate, form.startDate, form.yearlyPrincipals]
   )
 
@@ -270,6 +273,19 @@ function LoanDetail({ loan, onSave, onDelete }) {
             />
           </div>
           <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Kỳ trả lãi</label>
+            <select
+              value={form.interestCycle}
+              onChange={(e) => updateForm('interestCycle', e.target.value)}
+              className="w-full border rounded-lg px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="1">Hàng tháng</option>
+              <option value="3">Hàng quý (3 tháng)</option>
+              <option value="6">6 tháng</option>
+              <option value="12">Hàng năm</option>
+            </select>
+          </div>
+          <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Ngày bắt đầu trả</label>
             <input
               type="date"
@@ -293,7 +309,7 @@ function LoanDetail({ loan, onSave, onDelete }) {
         {P > 0 && rate > 0 && (
           <div className="text-sm text-gray-500">
             Lãi suất tháng: <strong>{(rate / 12).toFixed(2)}%</strong>
-            {' · '}Lãi trả mỗi 3 tháng · Gốc trả mỗi 12 tháng (nhập tại dòng <span className="bg-purple-100 text-purple-700 px-1 rounded text-xs">Gốc + Lãi</span>)
+            {' · '}Lãi trả mỗi {form.interestCycle == 1 ? 'tháng' : `${form.interestCycle} tháng`} · Gốc trả mỗi 12 tháng (nhập tại dòng <span className="bg-purple-100 text-purple-700 px-1 rounded text-xs">Gốc + Lãi</span>)
           </div>
         )}
       </div>
@@ -487,8 +503,8 @@ export default function LoanPage() {
     for (const loan of allLoans) {
       const P = Number(loan.loanAmount) || 0
       const rate = Number(loan.annualRate) || 0
-      const sched = calcSchedule(P, rate, loan.startDate, loan.yearlyPrincipals || {})
-      const payments = generateBankPayments(sched, loan.startDate)
+      const sched = calcSchedule(P, rate, loan.startDate, loan.yearlyPrincipals || {}, loan.interestCycle || 3)
+      const payments = generateBankPayments(sched, loan.startDate, loan.interestCycle || 3)
 
       for (const [mk, entry] of Object.entries(payments)) {
         if (!totalMonthly[mk]) {
