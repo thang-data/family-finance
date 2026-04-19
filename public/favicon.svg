@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <rect width="100" height="100" rx="20" fill="#2563eb"/>
+  <text x="50" y="38" text-anchor="middle" font-size="28" font-family="Arial, sans-serif" font-weight="bold" fill="white">FAMILY</text>
+  <text x="50" y="72" text-anchor="middle" font-size="40" font-family="Arial, sans-serif" font-weight="bold" fill="#fbbf24">$</text>
+</svg>
